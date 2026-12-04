@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context Sensitive Grammar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: serius dan tenang, seperti modul kuliah yang disusun oleh lembaga riset
+   IDEA: lembar catatan teknis; setiap gambar adalah figur bernomor dengan keterangan
+   PICTURE: pita simbol dan diagram hierarki yang digambar dengan garis tipis dan presisi
+   COLOUR/TYPE: Paper White #FFFFFF, Ink Black #050505, Cornflower Blue #548CFF; Inter Tight untuk judul, Inter untuk teks, IBM Plex Mono untuk notasi
+   LAYOUT: kolom label di kiri, isi di kanan; bacaan maksimal 700px, figur melebar */
+:root{color-scheme:light;--bg:light-dark(#ffffff,#050505);--ink:light-dark(#050505,#f3f4f6);--mute:light-dark(#5d626e,#9aa0ab);--line:light-dark(#e4e6eb,#23262d);--soft:light-dark(#f5f8ff,#0d1220);--blue:#548CFF;--bt:light-dark(#2d64e0,#7fa8ff);--panel:light-dark(#ffffff,#0a0b0e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.72 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:500;letter-spacing:-.025em;line-height:1.08;text-wrap:balance;margin:0}
+p{margin:0 0 1.1em}a{color:var(--bt)}strong{font-weight:600}
+code,.m{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9em}
+.band{padding:clamp(56px,8vw,112px) max(5vw,20px)}
+.wrap{max-width:1200px;margin:0 auto}
+.scroll{overflow-x:auto}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:2px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;transition:background .15s,color .15s}
+button:hover{background:var(--soft)}button.pri{background:var(--blue);border-color:var(--blue);color:#050505}button.pri:hover{background:#6d9dff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{position:relative;min-height:min(92svh,900px);padding:0;overflow:hidden}
+.hero .in{position:relative;z-index:2;padding:clamp(72px,13vh,150px) max(5vw,20px) 0;max-width:1200px}
+.hero h1{font-size:clamp(44px,5.8vw,84px);font-weight:500;letter-spacing:-.04em;line-height:1}
+.hero h1 em{font-style:normal;color:var(--blue)}
+.hero .lead{font-size:17px;line-height:1.6;color:var(--ink);max-width:28em;margin:28px 0 28px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 20px;font:500 15px Inter,sans-serif;text-decoration:none;border:1px solid var(--ink);color:var(--ink);background:var(--bg);border-radius:2px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#050505}
+.btn:hover{background:var(--soft)}.btn.pri:hover{background:#6d9dff}
+.scene{position:absolute;right:0;bottom:0;width:64%;height:74%;z-index:1}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+@media(max-width:860px){.hero{min-height:0}.hero .in{padding-top:64px}.scene{position:relative;width:100%;height:clamp(260px,62vw,420px);margin-top:36px}}
+</style>
+<header class="hero">
+  <div class="in">
+    <h1>Context <em>Sensitive</em><br>Grammar, <em>aturan yang</em><br>membaca konteks.</h1>
+    <p class="lead">Di grammar ini, sebuah simbol tidak bisa diganti begitu saja. Simbol di kiri dan kanannya ikut menentukan. Di sini kita bahas apa itu CSG, apa bedanya dengan grammar reguler dan context free, lalu berkenalan dengan mesin yang mengenalinya.</p>
+    <div class="btns"><a class="btn pri" href="#video">Tonton video</a><a class="btn" href="#apa-itu">Mulai membaca</a></div>
+  </div>
+  <div class="scene" aria-hidden="true"><canvas id="mtn"></canvas></div>
+</header>
+
+<style>
+figure{margin:0}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:4px}
+.panel svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--mute);margin-top:12px;line-height:1.55}
+figcaption b{color:var(--ink);font-weight:600}
+.fig1{max-width:700px;margin:8px 0 40px}
+</style>
+<style>
+.vid{background:var(--blue);color:#050505}
+.vid .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:clamp(28px,5vw,64px);align-items:start}
+.vid h2{font-size:clamp(30px,3.6vw,42px);color:#050505;margin-bottom:16px}
+.vid .side p{color:#0d1a3d;font-size:16.5px}
+.vbox{position:relative;aspect-ratio:16/9;background:#050505;border-radius:2px;overflow:hidden}
+.vbox video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+.vbox .ph{position:absolute;inset:0;display:none;place-content:center;text-align:center;padding:24px}
+.vbox.empty .ph{display:grid}.vbox.empty video{display:none}
+.ph b{font-family:"Inter Tight",sans-serif;font-weight:500;font-size:21px;color:#fff;display:block;margin-bottom:4px}
+.ph span{color:#9aa0ab;font-size:15px}
+@media(max-width:860px){.vid .grid{grid-template-columns:1fr}}
+</style>
+<section class="band vid" id="video"><div class="wrap grid">
+  <div class="side">
+    <h2>The Secret Rules of Language</h2>
+    <p>Versi animasi dari materi ini. Bisa ditonton dulu sebagai pengantar, atau setelah membaca untuk mengulang.</p>
+  </div>
+  <div class="vbox" id="vbox">
+    <video id="vid" controls preload="metadata" playsinline>
+      <source src="video.mp4" type="video/mp4">
+    </video>
+    <div class="ph"><div><b>Video belum diunggah</b><span>Video akan tampil di sini.</span></div></div>
+  </div>
+</div></section>
+
+<style>
+.sec{border-bottom:1px solid var(--line)}
+.sec>.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:clamp(24px,5vw,80px)}
+.sec .lab{font-size:15px;color:var(--mute)}
+.sec .lab b{display:inline-block;color:#050505;background:var(--blue);font-weight:500;padding:4px 10px;border-radius:2px}
+.sec h2{font-size:clamp(32px,4.4vw,52px);margin-bottom:28px;max-width:16em}
+.sec h3{font-size:24px;margin:52px 0 16px}
+.txt{max-width:700px}
+.def{border:1px solid var(--line);border-left:3px solid var(--blue);background:var(--soft);padding:24px 26px;margin:32px 0;border-radius:0 4px 4px 0}
+.def .rule{font-family:"IBM Plex Mono",monospace;font-size:clamp(22px,3.6vw,30px);margin:0 0 18px;color:var(--ink)}
+.def .rule .x{color:var(--bt);font-weight:500}
+.def dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;margin:0;font-size:16px}
+.def dt{font-family:"IBM Plex Mono",monospace;color:var(--bt)}
+.def dd{margin:0}
+.rules{border:1px solid var(--line);border-radius:4px;margin:24px 0 28px}
+.rules table{width:100%;border-collapse:collapse;font-size:15px}
+.rules td{padding:10px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.rules tr:last-child td{border-bottom:0}
+.rules td:first-child{font-family:"IBM Plex Mono",monospace;white-space:nowrap;width:1%;color:var(--ink)}
+.rules td:nth-child(2){color:var(--mute)}
+.aside{font-size:15px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px;margin-top:8px}
+@media(max-width:860px){.sec>.wrap{grid-template-columns:1fr;gap:12px}}
+</style>
+<section class="band sec" id="apa-itu"><div class="wrap">
+  <div class="lab"><b>Bagian 1</b></div>
+  <div>
+    <h2>Apa itu Context Sensitive Grammar?</h2>
+    <div class="txt">
+      <p>Context Sensitive Grammar (CSG) adalah grammar formal yang aturan produksinya bergantung pada lingkungan sebuah simbol. Pada grammar context free, sebuah nonterminal dapat diganti di mana pun ia berada. Pada CSG, penggantian hanya sah apabila nonterminal tersebut diapit oleh untaian simbol tertentu. Untaian pengapit inilah yang disebut <em>konteks</em>.</p>
+      <p>Dalam hierarki Chomsky, CSG berada pada <strong>Tipe 1</strong>: lebih kuat daripada grammar context free (Tipe 2) dan grammar reguler (Tipe 3), tetapi lebih terbatas daripada grammar tanpa batasan (Tipe 0).</p>
+
+      <div class="def">
+        <div class="rule">α <span class="x">A</span> β → α <span class="x">γ</span> β</div>
+        <dl>
+          <dt>A</dt><dd>Satu nonterminal, yaitu simbol yang akan diganti.</dd>
+          <dt>α, β</dt><dd>Konteks kiri dan kanan, berupa untaian terminal atau nonterminal. Boleh kosong. Keduanya harus hadir persis seperti itu agar aturan berlaku, dan keduanya tidak ikut berubah.</dd>
+          <dt>γ</dt><dd>Hasil penggantian. Tidak boleh kosong, sehingga panjang string tidak pernah berkurang selama penurunan.</dd>
+        </dl>
+      </div>
+
+      <figure class="fig1">
+      <div class="panel">
+        <svg viewBox="0 0 560 330" role="img" aria-label="Aturan aB menjadi ab diterapkan pada bentuk antara aaBBCC sehingga menjadi aabBCC">
+          <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--line)"/></pattern></defs>
+          <rect width="560" height="330" fill="url(#dots)"/>
+          <g font-family="IBM Plex Mono,monospace" font-size="12" fill="var(--mute)">
+            <text x="40" y="44">bentuk antara</text><text x="40" y="244">hasil</text>
+          </g>
+          <g id="r1" font-family="IBM Plex Mono,monospace" font-size="24" text-anchor="middle">
+            <rect x="40" y="60" width="480" height="64" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.2"/>
+            <rect x="120" y="60" width="80" height="64" fill="var(--soft)" stroke="var(--blue)" stroke-width="2"/>
+            <rect x="200" y="60" width="80" height="64" fill="var(--blue)" stroke="var(--blue)" stroke-width="2"/>
+            <path d="M120 60v64M200 60v64M280 60v64M360 60v64M440 60v64" stroke="var(--ink)" stroke-width="1.2"/>
+            <text x="80" y="101" fill="var(--ink)">a</text><text x="160" y="101" fill="var(--ink)">a</text><text x="240" y="101" fill="#050505" font-weight="500">B</text><text x="320" y="101" fill="var(--ink)">B</text><text x="400" y="101" fill="var(--ink)">C</text><text x="480" y="101" fill="var(--ink)">C</text>
+          </g>
+          <g stroke="var(--mute)" stroke-width="1" fill="none">
+            <path d="M124 134v8h72v-8"/><path d="M204 134v8h72v-8"/>
+          </g>
+          <g font-family="IBM Plex Mono,monospace" font-size="12" fill="var(--mute)" text-anchor="middle">
+            <text x="160" y="160">α = a</text><text x="240" y="160">A = B</text>
+          </g>
+          <text x="300" y="196" font-family="IBM Plex Mono,monospace" font-size="15" fill="var(--ink)">aB → ab</text>
+          <path d="M240 170v52" stroke="var(--ink)" stroke-width="1.2"/><path d="M234 214l6 8 6-8" fill="none" stroke="var(--ink)" stroke-width="1.2"/>
+          <g font-family="IBM Plex Mono,monospace" font-size="24" text-anchor="middle">
+            <rect x="40" y="256" width="480" height="64" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.2"/>
+            <rect x="120" y="256" width="80" height="64" fill="var(--soft)" stroke="var(--blue)" stroke-width="2"/>
+            <rect x="200" y="256" width="80" height="64" fill="var(--panel)" stroke="var(--blue)" stroke-width="2"/>
+            <path d="M120 256v64M200 256v64M280 256v64M360 256v64M440 256v64" stroke="var(--ink)" stroke-width="1.2"/>
+            <text x="80" y="297" fill="var(--ink)">a</text><text x="160" y="297" fill="var(--ink)">a</text><text x="240" y="297" fill="var(--bt)" font-weight="500">b</text><text x="320" y="297" fill="var(--ink)">B</text><text x="400" y="297" fill="var(--ink)">C</text><text x="480" y="297" fill="var(--ink)">C</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption><b>Gambar 1.</b> Aturan <code>aB → ab</code> diterapkan pada <code>aaBBCC</code>. Nonterminal <code>B</code> diganti karena tepat di kirinya terdapat <code>a</code> (konteks kiri α). Konteks itu sendiri tidak berubah.</figcaption>
+    </figure>
+      <p>Grammar ditulis sebagai empat tupel <code>G = (V, Σ, P, S)</code>: himpunan variabel atau nonterminal, alfabet terminal, himpunan aturan produksi, dan simbol awal. Satu pengecualian yang lazim diizinkan adalah aturan <code>S → ε</code>, dengan syarat <code>S</code> tidak muncul di ruas kanan aturan mana pun. Tanpa pengecualian ini, string kosong tidak mungkin dihasilkan.</p>
+      <p>Sebagian buku memakai definisi lain yang setara, yaitu grammar <em>noncontracting</em> atau <em>monotonic</em>: setiap aturan <code>u → v</code> cukup memenuhi <code>|u| ≤ |v|</code>. Kedua definisi menghasilkan kelas bahasa yang persis sama, karena setiap aturan noncontracting dapat dipecah menjadi beberapa aturan berbentuk konteks.</p>
+
+      <h3>Contoh: bahasa aⁿbⁿcⁿ</h3>
+      <p>Bahasa <code>L = { aⁿbⁿcⁿ | n ≥ 1 }</code> berisi string <code>abc</code>, <code>aabbcc</code>, <code>aaabbbccc</code>, dan seterusnya, dengan tiga blok yang harus sama panjang. Bahasa ini tidak dapat dihasilkan oleh grammar context free, tetapi dapat dihasilkan oleh grammar berikut.</p>
+    </div>
+    <div class="rules txt"><table>
+      <tr><td>S → aSBC</td><td>menambah satu a, satu B, dan satu C sekaligus</td></tr>
+      <tr><td>S → aBC</td><td>menghentikan rekursi</td></tr>
+      <tr><td>CB → BC</td><td>menukar urutan agar semua B berada sebelum C</td></tr>
+      <tr><td>aB → ab</td><td>B menjadi b bila didahului a</td></tr>
+      <tr><td>bB → bb</td><td>B menjadi b bila didahului b</td></tr>
+      <tr><td>bC → bc</td><td>C menjadi c bila didahului b</td></tr>
+      <tr><td>cC → cc</td><td>C menjadi c bila didahului c</td></tr>
+    </table></div>
+    <div class="txt">
+      <p>Aturan seperti <code>aB → ab</code> menunjukkan peran konteks: <code>B</code> hanya boleh menjadi <code>b</code> jika tepat di kirinya ada <code>a</code>. Akibatnya huruf terminal terbentuk berurutan dari kiri ke kanan, dan tidak ada <code>c</code> yang muncul sebelum semua <code>b</code> terbentuk.</p>
+      <p class="aside">Aturan <code>CB → BC</code> bersifat noncontracting tetapi belum berbentuk αAβ → αγβ. Dengan nonterminal bantu <code>X</code>, ia dapat diganti oleh tiga aturan berbentuk konteks: <code>CB → XB</code>, <code>XB → XC</code>, dan <code>XC → BC</code>.</p>
+    </div>
+
+<style>
+.deriv{margin-top:40px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.deriv .hd,.sim .hd{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 20px;padding:14px 20px;border-bottom:1px solid var(--line);font-size:14px}
+.deriv .hd b,.sim .hd b{font-weight:600}
+.deriv .hd span,.sim .hd span{font-family:"IBM Plex Mono",monospace;color:var(--mute);font-size:13px}
+.deriv .body,.sim .body{padding:clamp(20px,3vw,32px)}
+.form{display:flex;flex-wrap:wrap;justify-content:center;min-height:62px;margin-bottom:22px}
+.t{font-family:"IBM Plex Mono",monospace;font-size:clamp(19px,3.4vw,26px);width:clamp(38px,6.4vw,54px);height:clamp(46px,7.6vw,60px);display:grid;place-items:center;border:1px solid var(--ink);margin-left:-1px;background:var(--panel);transition:background .25s,color .25s}
+.t.nt{color:var(--bt)}
+.t.on{background:var(--blue);color:#050505;border-color:var(--ink)}
+.deriv .rl{text-align:center;font-family:"IBM Plex Mono",monospace;font-size:16px;margin-bottom:6px}
+.deriv .why{text-align:center;color:var(--mute);max-width:44em;margin:0 auto 22px;min-height:3.4em;font-size:16px}
+.ctl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.trail{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--mute);padding:14px 20px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.trail b{color:var(--ink);font-weight:500}
+</style>
+    <div class="deriv" aria-live="polite">
+      <div class="hd"><b>Penurunan string aabbcc</b><span id="dStep"></span></div>
+      <div class="body">
+        <div class="form" id="dForm"></div>
+        <div class="rl" id="dRule"></div>
+        <p class="why" id="dWhy"></p>
+        <div class="ctl"><button id="dPrev">Sebelumnya</button><button class="pri" id="dNext">Langkah berikutnya</button><button id="dReset">Ulang</button></div>
+      </div>
+      <div class="trail" id="dTrail"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,56px);align-items:start;margin:8px 0 48px}
+.ex{border-top:1px solid var(--line)}
+.ex div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line);font-size:16px}
+.ex code{font-size:15px;color:var(--bt)}
+.ctab{border:1px solid var(--line);border-radius:4px}
+.ctab table{width:100%;border-collapse:collapse;font-size:15px}
+.ctab th,.ctab td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.ctab tr:last-child th,.ctab tr:last-child td{border-bottom:0}
+.ctab thead th{font-weight:600;font-size:14px;background:var(--soft)}
+.ctab thead th:last-child{color:var(--bt)}
+.ctab tbody th{font-weight:500;color:var(--mute);width:19%}
+.ctab td:last-child{background:color-mix(in srgb,var(--soft) 60%,transparent)}
+.ctab td code{white-space:nowrap}
+@media(max-width:960px){.cmp{grid-template-columns:1fr}}
+@media(max-width:640px){.ctab table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--line)}.stack tr:last-child{border-bottom:0}.stack th,.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:9em;text-align:start;background:none!important}.stack tbody th{width:auto;padding-inline-start:14px;color:var(--ink);font-weight:600}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mute);font-size:13px}.ex div{grid-template-columns:1fr;gap:2px}}
+</style>
+<section class="band sec" id="perbedaan"><div class="wrap">
+  <div class="lab"><b>Bagian 2</b></div>
+  <div>
+    <h2>Apa bedanya dengan grammar reguler dan context free?</h2>
+    <div class="txt"><p>Ketiganya mendeskripsikan bahasa melalui aturan produksi. Yang membedakan adalah seberapa longgar bentuk aturan yang diizinkan. Semakin longgar aturannya, semakin banyak bahasa yang dapat dideskripsikan, dan semakin kuat pula mesin yang diperlukan untuk mengenalinya.</p></div>
+    <div class="cmp">
+      <figure>
+        <div class="panel">
+          <svg viewBox="0 0 460 400" role="img" aria-label="Hierarki Chomsky: bahasa reguler termuat dalam context free, yang termuat dalam context sensitive, yang termuat dalam recursively enumerable">
+            <rect x="1" y="1" width="458" height="398" fill="var(--panel)" stroke="var(--mute)" stroke-dasharray="4 4"/>
+            <text x="20" y="32" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="var(--ink)">Tipe 0 · Recursively enumerable</text>
+            <text x="20" y="54" font-family="IBM Plex Mono,monospace" font-size="13" fill="var(--mute)">Mesin Turing</text>
+            <rect x="20" y="72" width="420" height="308" fill="var(--blue)"/>
+            <text x="40" y="104" font-family="Inter,sans-serif" font-size="16" font-weight="600" fill="#050505">Tipe 1 · Context sensitive</text>
+            <text x="40" y="126" font-family="IBM Plex Mono,monospace" font-size="13" fill="#050505">LBA · aⁿbⁿcⁿ</text>
+            <rect x="40" y="146" width="380" height="214" fill="var(--panel)" stroke="var(--ink)" stroke-width="1"/>
+            <text x="60" y="178" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="var(--ink)">Tipe 2 · Context free</text>
+            <text x="60" y="200" font-family="IBM Plex Mono,monospace" font-size="13" fill="var(--mute)">Pushdown Automata · aⁿbⁿ</text>
+            <rect x="60" y="222" width="340" height="118" fill="var(--soft)" stroke="var(--ink)" stroke-width="1"/>
+            <text x="80" y="256" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="var(--ink)">Tipe 3 · Reguler</text>
+            <text x="80" y="278" font-family="IBM Plex Mono,monospace" font-size="13" fill="var(--mute)">Finite Automata · a*b*</text>
+          </svg>
+        </div>
+        <figcaption><b>Gambar 2.</b> Hierarki Chomsky. Setiap kelas termuat di dalam kelas di luarnya, beserta mesin pengenal dan satu contoh bahasa yang menjadi batasnya.</figcaption>
+      </figure>
+      <div>
+        <p>Setiap bahasa reguler adalah bahasa context free, dan setiap bahasa context free adalah bahasa context sensitive. Kebalikannya tidak berlaku. Tiga contoh berikut menunjukkan batas tiap kelas.</p>
+        <div class="ex">
+          <div><code>a*b*</code><span>Cukup dengan grammar reguler. Tidak ada yang perlu dihitung; mesin hanya memastikan tidak ada <code>a</code> setelah <code>b</code>.</span></div>
+          <div><code>aⁿbⁿ</code><span>Memerlukan grammar context free. Jumlah <code>a</code> dan <code>b</code> harus sama, sedangkan finite automaton tidak memiliki memori untuk menghitung tanpa batas.</span></div>
+          <div><code>aⁿbⁿcⁿ</code><span>Memerlukan CSG. Satu stack pada pushdown automaton hanya sanggup mencocokkan dua blok. Hal ini dibuktikan secara formal dengan pumping lemma untuk bahasa context free.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctab scroll"><table class="stack">
+      <thead><tr><th>Aspek</th><th>Reguler (Tipe 3)</th><th>Context free (Tipe 2)</th><th>Context sensitive (Tipe 1)</th></tr></thead>
+      <tbody>
+        <tr><th>Bentuk aturan</th><td><code>A → aB</code> atau <code>A → a</code></td><td><code>A → γ</code></td><td><code>αAβ → αγβ</code>, γ tidak kosong</td></tr>
+        <tr><th>Ruas kiri</th><td>Satu nonterminal</td><td>Satu nonterminal</td><td>Nonterminal beserta konteksnya</td></tr>
+        <tr><th>Peran konteks</th><td>Tidak ada</td><td>Tidak ada; A diganti di mana pun berada</td><td>Menentukan boleh tidaknya penggantian</td></tr>
+        <tr><th>Ruas kanan</th><td>Satu terminal, diikuti paling banyak satu nonterminal</td><td>Untaian bebas</td><td>Tidak lebih pendek dari ruas kiri</td></tr>
+        <tr><th>Mesin pengenal</th><td>Finite Automata</td><td>Pushdown Automata</td><td>Linear Bounded Automata</td></tr>
+        <tr><th>Memori mesin</th><td>Hanya state</td><td>State dan satu stack</td><td>State dan pita sepanjang input</td></tr>
+        <tr><th>Uji keanggotaan</th><td>Waktu linear</td><td>Waktu polinomial, misalnya CYK O(n³)</td><td>Selalu dapat diputuskan, tetapi secara umum PSPACE-complete</td></tr>
+        <tr><th>Tertutup terhadap irisan dan komplemen</th><td>Ya</td><td>Tidak</td><td>Ya</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="txt" style="margin-top:36px"><p>Perbedaan paling mendasar antara CFG dan CSG terletak pada ruas kiri aturan. Pada CFG, ruas kiri selalu satu nonterminal, sehingga keputusan untuk mengganti <code>A</code> tidak pernah bergantung pada simbol lain. CSG mengizinkan ruas kiri yang lebih panjang, dan simbol tambahan itulah yang berfungsi sebagai syarat penggantian.</p></div>
+  </div>
+</div></section>
+
+<style>
+.tuple{font-family:"IBM Plex Mono",monospace;font-size:clamp(15px,2.4vw,19px);margin:0 0 18px;overflow-wrap:anywhere}
+.lbafig{margin:36px 0 8px}
+@media(max-width:960px){.facts{grid-template-columns:1fr}.facts div{border-left:0;border-top:1px solid var(--line)}.facts div:first-child{border-top:0}}
+</style>
+<section class="band sec" id="lba"><div class="wrap">
+  <div class="lab"><b>Bagian 3</b></div>
+  <div>
+    <h2>Mengenal Linear Bounded Automata</h2>
+    <div class="txt">
+      <p>Setiap kelas grammar memiliki mesin yang setara dengannya. Pasangan CSG adalah <strong>Linear Bounded Automata (LBA)</strong>, yaitu mesin Turing nondeterministik dengan satu batasan: kepala baca tulis hanya boleh bergerak di bagian pita yang ditempati input.</p>
+      <p>Input diletakkan di antara dua penanda batas, <code>⊢</code> di kiri dan <code>⊣</code> di kanan. Kepala tidak boleh melewati penanda tersebut dan tidak boleh menimpanya. Dengan demikian, berapa pun lamanya komputasi berlangsung, ruang kerja yang tersedia hanya sebanding dengan panjang input. Dari sifat inilah nama <em>linear bounded</em> berasal.</p>
+      <p>Secara formal, LBA dapat ditulis sebagai:</p>
+      <p class="tuple">M = (Q, Σ, Γ, δ, q₀, ⊢, ⊣, F)</p>
+      <p>dengan <code>Q</code> himpunan state, <code>Σ</code> alfabet input, <code>Γ</code> alfabet pita (Σ ⊆ Γ, dan boleh memuat simbol penanda), <code>δ</code> fungsi transisi, <code>q₀</code> state awal, <code>⊢</code> dan <code>⊣</code> penanda batas, serta <code>F</code> himpunan state penerima.</p>
+    </div>
+
+    <figure class="lbafig">
+      <div class="panel">
+        <svg viewBox="0 0 760 290" role="img" aria-label="Pita LBA berisi aabbcc yang diapit penanda batas kiri dan kanan, dengan kepala baca tulis yang terhubung ke unit kontrol">
+          <text x="140" y="38" font-family="IBM Plex Mono,monospace" font-size="12" fill="var(--bt)">ruang kerja: n sel, sama dengan panjang input</text>
+          <path d="M140 52H560M140 46v12M560 46v12" stroke="var(--blue)" stroke-width="1.5"/>
+          <g font-family="IBM Plex Mono,monospace" font-size="24" text-anchor="middle">
+            <rect x="70" y="70" width="70" height="66" fill="var(--soft)" stroke="var(--ink)"/>
+            <rect x="140" y="70" width="420" height="66" fill="var(--panel)" stroke="var(--ink)"/>
+            <rect x="280" y="70" width="70" height="66" fill="var(--blue)" stroke="var(--ink)"/>
+            <rect x="560" y="70" width="70" height="66" fill="var(--soft)" stroke="var(--ink)"/>
+            <path d="M210 70v66M280 70v66M350 70v66M420 70v66M490 70v66" stroke="var(--ink)"/>
+            <text x="105" y="112" fill="var(--ink)">⊢</text><text x="175" y="112" fill="var(--ink)">a</text><text x="245" y="112" fill="var(--ink)">a</text><text x="315" y="112" fill="#050505">b</text><text x="385" y="112" fill="var(--ink)">b</text><text x="455" y="112" fill="var(--ink)">c</text><text x="525" y="112" fill="var(--ink)">c</text><text x="595" y="112" fill="var(--ink)">⊣</text>
+          </g>
+          <g font-family="IBM Plex Mono,monospace" font-size="12" fill="var(--mute)" text-anchor="middle"><text x="105" y="156">batas kiri</text><text x="595" y="156">batas kanan</text></g>
+          <path d="M315 142l-8 12h16z" fill="var(--ink)"/>
+          <path d="M315 154v44" stroke="var(--ink)"/>
+          <rect x="215" y="198" width="200" height="64" fill="var(--panel)" stroke="var(--ink)"/>
+          <text x="315" y="224" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="500" fill="var(--ink)">Unit kontrol</text>
+          <text x="315" y="246" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" fill="var(--mute)">state q ∈ Q, fungsi δ</text>
+          <path d="M415 230H440" stroke="var(--mute)" stroke-dasharray="3 3"/>
+          <text x="450" y="226" font-family="Inter,sans-serif" font-size="14" fill="var(--ink)">Kepala baca tulis</text>
+          <text x="450" y="246" font-family="IBM Plex Mono,monospace" font-size="12" fill="var(--mute)">bergerak L atau R, hanya di antara ⊢ dan ⊣</text>
+        </svg>
+      </div>
+      <figcaption><b>Gambar 3.</b> Struktur LBA. Pita hanya sepanjang input yang diapit penanda batas; seluruh komputasi berlangsung di dalam ruang tersebut.</figcaption>
+    </figure>
+
+
+    <div class="txt">
+      <p>Jadi, LBA bekerja persis seperti mesin Turing: membaca, menulis, bergerak ke kiri atau kanan, dan boleh nondeterministik. Satu-satunya perbedaan adalah ruang geraknya. Kuroda (1964) membuktikan bahwa bahasa yang diterima LBA nondeterministik tepat sama dengan kelas bahasa context sensitive.</p>
+      <h3>Mengapa pita sepanjang input sudah cukup?</h3>
+      <p>Pada CSG, panjang string tidak pernah berkurang selama penurunan. Untuk menghasilkan string sepanjang <em>n</em>, setiap bentuk antara juga paling panjang <em>n</em>. LBA dapat memanfaatkan sifat ini dengan menebak dan menelusuri penurunan secara terbalik di atas pita yang sama tanpa ruang tambahan. Sebaliknya, setiap langkah LBA dapat ditiru oleh aturan grammar yang tidak mengubah panjang string. Kedua arah ini membentuk kesetaraan antara CSG dan LBA.</p>
+      <p>Karena ruangnya terbatas, jumlah konfigurasi yang mungkin juga terbatas, yaitu paling banyak <code>|Q| · (n+2) · |Γ|ⁿ</code> (state, posisi kepala, dan isi pita). Komputasi yang melebihi jumlah itu pasti mengulang konfigurasi yang sama, sehingga dapat dihentikan. Inilah sebabnya keanggotaan pada bahasa context sensitive selalu dapat diputuskan, berbeda dengan mesin Turing tanpa batasan.</p>
+
+      <h3>Simulasi LBA untuk aⁿbⁿcⁿ</h3>
+      <p>Mesin menandai satu <code>a</code> menjadi <code>X</code>, mencari <code>b</code> pertama dan menandainya <code>Y</code>, mencari <code>c</code> pertama dan menandainya <code>Z</code>, lalu kembali ke kiri. Proses diulang sampai semua <code>a</code> habis, kemudian mesin memastikan tidak ada <code>b</code> atau <code>c</code> yang tersisa. Seluruh pekerjaan terjadi di dalam batas pita.</p>
+    </div>
+
+<style>
+.sim{margin-top:28px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.sim .in{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+.sim label{font-size:14px;font-weight:500}
+.sim input{font:16px "IBM Plex Mono",monospace;min-height:44px;padding:0 12px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);width:13ch}
+.sim .pre{display:flex;gap:6px;flex-wrap:wrap}
+.sim .pre button{font-family:"IBM Plex Mono",monospace;font-size:14px;padding:0 12px;border-color:var(--line)}
+.tape{display:flex;justify-content:center;padding:38px 0 10px;overflow-x:auto}
+.cell{position:relative;flex:none;width:clamp(34px,6vw,50px);height:clamp(44px,7vw,56px);display:grid;place-items:center;border:1px solid var(--ink);margin-left:-1px;font:clamp(17px,3vw,22px) "IBM Plex Mono",monospace;background:var(--panel)}
+.cell.end{background:var(--soft);color:var(--mute)}
+.cell.mk{color:var(--bt);font-weight:500}
+.cell.cur{background:var(--blue);color:#050505}
+.cell.cur::before{content:"";position:absolute;top:-16px;left:50%;margin-left:-6px;border:6px solid transparent;border-top:9px solid var(--ink)}
+.sim .st{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;font-size:14px;color:var(--mute);margin:12px 0}
+.sim .st b{font-family:"IBM Plex Mono",monospace;color:var(--ink);font-weight:500}
+.sim .msg{text-align:center;max-width:44em;margin:0 auto 20px;min-height:3.4em;font-size:16px}
+.sim .msg.ok{color:var(--bt);font-weight:600}.sim .msg.no{color:light-dark(#b42318,#ff8a80);font-weight:600}
+.delta{border-top:1px solid var(--line)}
+.delta summary{padding:14px 20px;cursor:pointer;font-weight:500;font-size:15px}
+.delta table{width:100%;border-collapse:collapse;font-size:14px}
+.delta th,.delta td{text-align:left;padding:9px 20px;border-top:1px solid var(--line)}
+.delta th{font-weight:600;background:var(--soft)}
+.delta td{font-family:"IBM Plex Mono",monospace}
+.delta td:last-child{font-family:Inter,sans-serif;color:var(--mute)}
+</style>
+    <div class="sim" aria-live="polite">
+      <div class="hd"><b>Simulasi LBA</b><span>L = { aⁿbⁿcⁿ | n ≥ 1 }</span></div>
+      <div class="body">
+        <div class="in">
+          <label for="sIn">Input</label><input id="sIn" value="aabbcc" maxlength="12" autocomplete="off" spellcheck="false">
+          <button id="sLoad">Muat</button>
+          <div class="pre"><button data-v="abc">abc</button><button data-v="aaabbbccc">aaabbbccc</button><button data-v="aabbc">aabbc</button><button data-v="abcabc">abcabc</button></div>
+        </div>
+        <div class="tape" id="sTape"></div>
+        <div class="st"><span>State <b id="sState"></b></span><span>Langkah <b id="sCount"></b></span></div>
+        <p class="msg" id="sMsg"></p>
+        <div class="ctl"><button class="pri" id="sStep">Satu langkah</button><button id="sRun">Jalankan</button><button id="sReset">Ulang</button></div>
+      </div>
+      <details class="delta">
+        <summary>Tabel transisi δ</summary>
+        <div class="scroll"><table>
+          <thead><tr><th>State</th><th>Baca</th><th>Tulis, gerak, state baru</th><th>Keterangan</th></tr></thead>
+          <tbody>
+            <tr><td>q₀</td><td>a</td><td>X, R, q₁</td><td>tandai a</td></tr>
+            <tr><td>q₀</td><td>Y</td><td>Y, R, q₄</td><td>semua a sudah ditandai</td></tr>
+            <tr><td>q₁</td><td>a, Y</td><td>tetap, R, q₁</td><td>lewati</td></tr>
+            <tr><td>q₁</td><td>b</td><td>Y, R, q₂</td><td>tandai b</td></tr>
+            <tr><td>q₂</td><td>b, Z</td><td>tetap, R, q₂</td><td>lewati</td></tr>
+            <tr><td>q₂</td><td>c</td><td>Z, L, q₃</td><td>tandai c</td></tr>
+            <tr><td>q₃</td><td>a, b, Y, Z</td><td>tetap, L, q₃</td><td>kembali ke kiri</td></tr>
+            <tr><td>q₃</td><td>X</td><td>X, R, q₀</td><td>mulai putaran baru</td></tr>
+            <tr><td>q₄</td><td>Y, Z</td><td>tetap, R, q₄</td><td>periksa sisa pita</td></tr>
+            <tr><td>q₄</td><td>⊣</td><td>terima</td><td>semua simbol berpasangan</td></tr>
+          </tbody>
+        </table></div>
+        <p style="padding:12px 20px 4px;font-size:14px;color:var(--mute);margin:0">Kombinasi yang tidak tercantum berarti mesin menolak input.</p>
+      </details>
+    </div>
+
+    <div class="txt">
+      <h3>Dua pertanyaan dari Kuroda</h3>
+      <p>Bersama pembuktian kesetaraan CSG dan LBA, Kuroda mengajukan dua pertanyaan yang dikenal sebagai <em>LBA problems</em>. Pertama, apakah LBA deterministik sama kuatnya dengan LBA nondeterministik? Pertanyaan ini masih terbuka hingga sekarang dan setara dengan pertanyaan apakah DSPACE(n) = NSPACE(n). Kedua, apakah bahasa context sensitive tertutup terhadap komplemen? Pertanyaan ini terjawab pada 1987–1988 oleh Neil Immerman dan Róbert Szelepcsényi secara terpisah, dan jawabannya adalah ya.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.foot{background:var(--blue);color:#050505}
+.foot>.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:clamp(24px,5vw,80px)}
+.foot h2{font-size:clamp(32px,4.4vw,52px);color:#050505}
+.rows{border-top:1px solid rgba(5,5,5,.3)}
+.rows div{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,2fr);gap:8px 32px;padding:20px 0;border-bottom:1px solid rgba(5,5,5,.3)}
+.rows h3{font-size:19px;color:#050505}
+.rows p{margin:0;color:#0d1a3d}
+.rows code{color:#050505;font-weight:500}
+.refs{margin-top:40px;font-size:14.5px;color:#0d1a3d}
+.refs b{display:block;color:#050505;font-weight:600;margin-bottom:6px}
+.refs ul{margin:0;padding-left:1.1em}.refs li{margin-bottom:4px}
+@media(max-width:860px){.foot>.wrap{grid-template-columns:1fr;gap:20px}.rows div{grid-template-columns:1fr}}
+</style>
+<footer class="band foot" id="ringkasan"><div class="wrap">
+  <h2>Ringkasan</h2>
+  <div>
+    <div class="rows">
+      <div><h3>Apa itu CSG?</h3><p>Grammar Tipe 1 dengan aturan berbentuk <code>αAβ → αγβ</code>. Nonterminal hanya diganti kalau konteksnya cocok, dan panjang string tidak pernah berkurang selama penurunan.</p></div>
+      <div><h3>Apa bedanya?</h3><p>Grammar reguler dan context free mengganti satu nonterminal tanpa melihat sekitarnya. CSG ikut memperhitungkan konteks, sehingga bisa mendeskripsikan bahasa seperti <code>aⁿbⁿcⁿ</code> yang di luar jangkauan keduanya.</p></div>
+      <div><h3>Apa itu LBA?</h3><p>Mesin Turing yang kepalanya hanya boleh bergerak di antara <code>⊢</code> dan <code>⊣</code>. Versi nondeterministiknya mengenali tepat kelas bahasa context sensitive.</p></div>
+    </div>
+    <div class="refs"><b>Bacaan lanjutan</b>
+      <ul>
+        <li>Hopcroft, Motwani, dan Ullman. <em>Introduction to Automata Theory, Languages, and Computation</em>.</li>
+        <li>Sipser. <em>Introduction to the Theory of Computation</em>.</li>
+        <li>Kuroda, S.-Y. (1964). Classes of languages and linear-bounded automata. <em>Information and Control</em>, 7(2), 207–223.</li>
+      </ul>
+    </div>
+  </div>
+</div></footer>
+
+<script>
+{
+
+/* ilustrasi pegunungan piksel */
+const cv=document.getElementById('mtn');
+const B8=[0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21];
+const hs=(x,y)=>{const t=Math.sin(x*127.1+y*311.7)*43758.5453;return t-Math.floor(t)};
+const sm=t=>t*t*(3-2*t);
+const vn=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),fx=sm(x-ix),fy=sm(y-iy);const a=hs(ix,iy),b=hs(ix+1,iy),c=hs(ix,iy+1),d=hs(ix+1,iy+1);return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy};
+const fbm=(x,y,o=4)=>{let v=0,a=.5,f=1;for(let i=0;i<o;i++){v+=a*vn(x*f,y*f);f*=2.03;a*=.5}return v};
+const peaks=[{x:.6,t:.05,l:1.6,r:.9,far:0},{x:.84,t:.36,l:1.5,r:1.2,far:.6},{x:.25,t:.44,l:2.8,r:1.3,far:1},{x:.99,t:.3,l:1.1,r:1.1,far:1}];
+const hp=(p,u)=>p.t+(u<p.x?(p.x-u)*p.l:(u-p.x)*p.r)+(fbm(u*9+p.x*13,1.7,3)-.5)*.035;
+function drawM(){
+  const r=cv.getBoundingClientRect();if(!r.width)return;
+  const P=r.width<600?3:4,W=Math.ceil(r.width/P),H=Math.ceil(r.height/P);
+  cv.width=W;cv.height=H;const g=cv.getContext('2d'),img=g.createImageData(W,H),d=img.data;
+  const th=document.documentElement.dataset.theme,dark=false;
+  const lv=[null,dark?[28,44,86]:[214,228,255],[148,184,255],[84,140,255],[45,100,224],[22,64,170]];
+  for(let x=0;x<W;x++){
+    const u=x/W,hs4=peaks.map(p=>hp(p,u));
+    for(let y=0;y<H;y++){
+      const v=y/H;let k0=hs4.findIndex(h=>v>=h);if(k0<0)continue;
+      const ow=peaks[k0],sil=hs4[k0];
+      const dep=v-sil,rel=v-ow.t;
+      const crest=ow.x+rel*(ow.far?.12:.3)+(fbm(v*7,ow.x*9,3)-.5)*.05;
+      const lit=u<crest,sg=lit?1:-1;
+      const st=fbm(u*30+v*15*sg,v*4+(lit?0:20),4);
+      let I=(lit?.32:.72)+(st-.5)*.6+dep*.28;
+      const snow=ow.t+.16+(fbm(u*16,3.3,3)-.5)*.12;
+      if(v<snow)I-=lit?.42:.3;
+      if(ow.far)I=I*.72-.06*ow.far;
+      if(dep<.006)I=lit?.1:.42;
+      I=Math.max(.16,Math.min(.999,I));
+      const s=I*5,li=Math.floor(s),fr=s-li,k=fr*64>B8[(y&7)*8+(x&7)]?li+1:li;
+      const c=lv[Math.min(k,5)];if(!c)continue;
+      const o=(y*W+x)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;
+    }
+  }
+  g.putImageData(img,0,0);
+}
+const mro=new ResizeObserver(drawM);mro.observe(cv);
+new MutationObserver(drawM).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* video */
+const vbox=document.getElementById('vbox'),vid=document.getElementById('vid'),src=vid.querySelector('source');
+const empty=()=>vbox.classList.add('empty');
+src.addEventListener('error',empty);vid.addEventListener('error',empty);
+if(vid.networkState===3)empty();
+
+/* label tabel untuk layar sempit */
+for(const t of document.querySelectorAll('table.stack')){const h=[...t.rows[0].cells].map(c=>c.textContent);for(const r of t.tBodies[0].rows)[...r.cells].forEach((c,i)=>{if(c.tagName==='TD')c.dataset.l=h[i]})}
+
+/* penurunan */
+const steps=[
+  {f:'S',r:'',s:[0,0],w:'Penurunan dimulai dari simbol awal S.'},
+  {f:'aSBC',r:'S → aSBC',s:[0,4],w:'Satu a, satu B, dan satu C ditambahkan sekaligus, sehingga jumlah ketiganya selalu sama.'},
+  {f:'aaBCBC',r:'S → aBC',s:[1,4],w:'Rekursi dihentikan. Kini terdapat dua a, dua B, dan dua C, tetapi B dan C masih berselang-seling.'},
+  {f:'aaBBCC',r:'CB → BC',s:[3,5],w:'C yang berada di depan B dipindahkan ke belakang. Semua B kini berada sebelum semua C.'},
+  {f:'aabBCC',r:'aB → ab',s:[1,3],w:'B pertama menjadi b karena tepat di kirinya terdapat a. Di sinilah konteks bekerja.'},
+  {f:'aabbCC',r:'bB → bb',s:[2,4],w:'B berikutnya menjadi b karena kini didahului oleh b.'},
+  {f:'aabbcC',r:'bC → bc',s:[3,5],w:'C pertama baru dapat menjadi c setelah semua B selesai, karena ia memerlukan b di sebelah kirinya.'},
+  {f:'aabbcc',r:'cC → cc',s:[4,6],w:'C terakhir menjadi c. Seluruh simbol sudah terminal dan string aabbcc berhasil diturunkan.'}
+];
+let di=0;
+const $=id=>document.getElementById(id);
+const dForm=$('dForm'),dRule=$('dRule'),dWhy=$('dWhy'),dStep=$('dStep'),dTrail=$('dTrail'),dPrev=$('dPrev'),dNext=$('dNext');
+function drawD(){
+  const s=steps[di];
+  dForm.innerHTML=[...s.f].map((ch,i)=>{const nt=ch>='A'&&ch<='Z',on=di>0&&i>=s.s[0]&&i<s.s[1];return `<div class="t${nt?' nt':''}${on?' on':''}">${ch}</div>`}).join('');
+  dRule.textContent=s.r?'Aturan yang dipakai: '+s.r:'Bentuk awal';
+  dWhy.textContent=s.w;
+  dStep.textContent=`langkah ${di} / ${steps.length-1}`;
+  dTrail.innerHTML=steps.slice(0,di+1).map((x,i)=>i===di?`<b>${x.f}</b>`:x.f).join(' ⇒ ');
+  dPrev.disabled=di===0;dNext.disabled=di===steps.length-1;
+}
+dPrev.onclick=()=>{if(di>0){di--;drawD()}};
+dNext.onclick=()=>{if(di<steps.length-1){di++;drawD()}};
+$('dReset').onclick=()=>{di=0;drawD()};
+drawD();
+
+/* simulasi LBA */
+const L='⊢',R='⊣',sub={q0:'q₀',q1:'q₁',q2:'q₂',q3:'q₃',q4:'q₄'};
+const desc={q0:'mencari a yang belum ditandai',q1:'mencari b pertama',q2:'mencari c pertama',q3:'kembali ke kiri',q4:'memeriksa sisa pita'};
+let tape,head,state,count,done,timer=null;
+const sTape=$('sTape'),sState=$('sState'),sCount=$('sCount'),sMsg=$('sMsg'),sIn=$('sIn'),sStep=$('sStep'),sRun=$('sRun');
+function stop(){if(timer){clearInterval(timer);timer=null}sRun.textContent='Jalankan'}
+function load(v){
+  stop();
+  v=(v||'').replace(/[^abc]/g,'').slice(0,12);
+  sIn.value=v;tape=[L,...v,R];head=1;state='q0';count=0;done=null;
+  sMsg.className='msg';sMsg.textContent='Kepala berada pada simbol pertama input. Tekan "Satu langkah" untuk memulai.';
+  drawS();
+}
+function drawS(){
+  sTape.innerHTML=tape.map((c,i)=>{let k='cell';if(i===0||i===tape.length-1)k+=' end';if('XYZ'.includes(c))k+=' mk';if(i===head&&!done)k+=' cur';return `<div class="${k}">${c}</div>`}).join('');
+  sState.textContent=done==='acc'?'diterima':done==='rej'?'ditolak':sub[state]+', '+desc[state];
+  sCount.textContent=count;
+  sStep.disabled=!!done;sRun.disabled=!!done;
+}
+function finish(ok,why){done=ok?'acc':'rej';stop();drawS();sMsg.className='msg '+(ok?'ok':'no');sMsg.textContent=(ok?'Input diterima. ':'Input ditolak. ')+why}
+function step(){
+  if(done)return;
+  const c=tape[head];count++;let m='';
+  switch(state){
+    case 'q0':
+      if(c==='a'){tape[head]='X';head++;state='q1';m='a ditandai menjadi X, lalu kepala bergerak ke kanan mencari b.'}
+      else if(c==='Y'){head++;state='q4';m='Tidak ada lagi a yang belum ditandai. Mesin memeriksa bahwa sisa pita hanya berisi Y dan Z.'}
+      else return finish(false,c===R?'Input kosong.':'Ditemukan '+c+' pada posisi yang seharusnya a.');
+      break;
+    case 'q1':
+      if(c==='a'||c==='Y'){head++;m='Melewati '+c+'.'}
+      else if(c==='b'){tape[head]='Y';head++;state='q2';m='b ditandai menjadi Y, lalu kepala mencari c.'}
+      else return finish(false,'Tidak ada b yang dapat dipasangkan dengan a ini.');
+      break;
+    case 'q2':
+      if(c==='b'||c==='Z'){head++;m='Melewati '+c+'.'}
+      else if(c==='c'){tape[head]='Z';head--;state='q3';m='c ditandai menjadi Z, lalu kepala kembali ke kiri.'}
+      else return finish(false,'Tidak ada c yang dapat dipasangkan.');
+      break;
+    case 'q3':
+      if(c==='X'){head++;state='q0';m='Kepala menemukan X. Satu putaran selesai dan putaran berikutnya dimulai.'}
+      else{head--;m='Bergerak ke kiri melewati '+c+'.'}
+      break;
+    case 'q4':
+      if(c==='Y'||c==='Z'){head++;m='Melewati '+c+'.'}
+      else if(c===R)return finish(true,'Kepala mencapai ⊣ dan seluruh simbol telah berpasangan, sehingga jumlah a, b, dan c sama.');
+      else return finish(false,'Masih terdapat '+c+' yang tidak memiliki pasangan.');
+      break;
+  }
+  if(count>600)return finish(false,'Batas langkah simulasi tercapai.');
+  sMsg.className='msg';sMsg.textContent=m;drawS();
+}
+sStep.onclick=()=>{stop();step()};
+sRun.onclick=()=>{if(timer)return stop();const fast=matchMedia('(prefers-reduced-motion:reduce)').matches;timer=setInterval(step,fast?60:360);sRun.textContent='Jeda'};
+$('sReset').onclick=()=>load(sIn.value);$('sLoad').onclick=()=>load(sIn.value);
+sIn.addEventListener('keydown',e=>{if(e.key==='Enter')load(sIn.value)});
+document.querySelectorAll('.pre button').forEach(b=>b.onclick=()=>load(b.dataset.v));
+load('aabbcc');
+}
+</script>
+</body>
+</html>
