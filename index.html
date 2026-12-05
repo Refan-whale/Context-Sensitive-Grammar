@@ -69,11 +69,7 @@ figcaption b{color:var(--ink);font-weight:600}
 .vid h2{font-size:clamp(30px,3.6vw,42px);color:#050505;margin-bottom:16px}
 .vid .side p{color:#0d1a3d;font-size:16.5px}
 .vbox{position:relative;aspect-ratio:16/9;background:#050505;border-radius:2px;overflow:hidden}
-.vbox video{position:absolute;inset:0;width:100%;height:100%;background:#000}
-.vbox .ph{position:absolute;inset:0;display:none;place-content:center;text-align:center;padding:24px}
-.vbox.empty .ph{display:grid}.vbox.empty video{display:none}
-.ph b{font-family:"Inter Tight",sans-serif;font-weight:500;font-size:21px;color:#fff;display:block;margin-bottom:4px}
-.ph span{color:#9aa0ab;font-size:15px}
+.vbox video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
 @media(max-width:860px){.vid .grid{grid-template-columns:1fr}}
 </style>
 <section class="band vid" id="video"><div class="wrap grid">
@@ -82,10 +78,10 @@ figcaption b{color:var(--ink);font-weight:600}
     <p>Versi animasi dari materi ini. Bisa ditonton dulu sebagai pengantar, atau setelah membaca untuk mengulang.</p>
   </div>
   <div class="vbox" id="vbox">
-    <video id="vid" controls preload="metadata" playsinline style="display:block;width:100%">
+    <video id="vid" src="video.mp4" controls preload="metadata" playsinline>
       <source src="video.mp4" type="video/mp4">
+      Browser Anda tidak mendukung pemutaran video HTML5.
     </video>
-    <div class="ph"><div><b>Video belum diunggah</b><span>Video akan tampil di sini.</span></div></div>
   </div>
 </div></section>
 
@@ -477,12 +473,6 @@ function drawM(){
 }
 const mro=new ResizeObserver(drawM);mro.observe(cv);
 new MutationObserver(drawM).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-
-/* video */
-const vbox=document.getElementById('vbox'),vid=document.getElementById('vid'),src=vid.querySelector('source');
-const empty=()=>vbox.classList.add('empty');
-src.addEventListener('error',empty);vid.addEventListener('error',empty);
-if(vid.networkState===3)empty();
 
 /* label tabel untuk layar sempit */
 for(const t of document.querySelectorAll('table.stack')){const h=[...t.rows[0].cells].map(c=>c.textContent);for(const r of t.tBodies[0].rows)[...r.cells].forEach((c,i)=>{if(c.tagName==='TD')c.dataset.l=h[i]})}
